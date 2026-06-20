@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Formulário Interno de Seguros</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <div class="title-block">
+    <h1>Formulário Interno de Seguros</h1>
+    <p>Ortovel · Dakota</p>
+  </div>
+  <nav class="tabs">
+    <button class="tab-btn active" data-tab="preencher">Preencher</button>
+    <button class="tab-btn" data-tab="respostas">Respostas</button>
+  </nav>
+</header>
+
+<!-- ===================== VIEW: PREENCHER ===================== -->
+<section id="view-preencher" class="view active">
+  <div class="layout">
+
+    <div class="input-panel">
+      <h2>Colar informações</h2>
+      <p class="hint">Cole aqui o texto que você já tem (autorização de faturamento, ficha do cliente, etc). Quanto mais completo, mais campos serão preenchidos automaticamente.</p>
+      <textarea id="raw" placeholder="Cole aqui o texto copiado..."></textarea>
+      <button class="btn" id="extractBtn">Extrair e preencher →</button>
+      <button class="btn secondary" id="resetBtn">Limpar tudo</button>
+
+      <div class="stamp-box">
+        <span>AUTO-PREENCHIDOS</span>
+        <strong id="counter">0/0</strong>
+      </div>
+    </div>
+
+    <div class="form-panel">
+      <div id="fieldsContainer">
+        <!-- gerado via JS -->
+      </div>
+
+      <div class="summary-box">
+        <h3>Enviar respostas</h3>
+        <button class="btn submit-btn" id="submitBtn">Enviar respostas →</button>
+        <div id="submitStatus" class="status-msg"></div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ===================== VIEW: RESPOSTAS ===================== -->
+<section id="view-respostas" class="view">
+  <div class="respostas-panel">
+    <div class="respostas-header">
+      <h2>Respostas recebidas</h2>
+      <div class="respostas-controls">
+        <input type="text" id="filterInput" placeholder="Filtrar por nome, CPF, placa...">
+        <button class="btn secondary" id="refreshBtn">Atualizar</button>
+      </div>
+    </div>
+    <p id="respostasCount" class="hint" style="color:#5b5346;"></p>
+    <div id="respostasStatus" class="status-msg"></div>
+    <div class="table-wrap">
+      <table id="respostasTable">
+        <thead><tr id="respostasHeadRow"></tr></thead>
+        <tbody id="respostasBody"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<script src="config.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
