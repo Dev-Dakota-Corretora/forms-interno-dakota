@@ -47,7 +47,24 @@ const SUPABASE_URL = "https://xxxxxxxx.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJI...";
 ```
 
-> ⚠️ **Importante sobre segurança:** a chave `anon` é pública por natureza (ela já vai junto no código do site, qualquer pessoa que abrir o site técnicamente consegue vê-la no navegador). As políticas acima liberam leitura e escrita para qualquer um que tenha o link do site. Para um formulário interno isso normalmente é aceitável, mas **não divulgue o link publicamente** — compartilhe só com quem for preencher. Se quiser reforçar, dá pra adicionar uma senha simples de acesso à página mais adiante.
+### Permissões extras (edição e exclusão na aba Respostas)
+
+A aba **Respostas** permite editar a Observação, escolher a Consultora responsável e excluir uma resposta enviada errada. Para isso funcionar, rode também este SQL (SQL Editor → New query → Run):
+
+```sql
+create policy "Permitir atualizacao anonima"
+  on respostas for update
+  to anon
+  using (true)
+  with check (true);
+
+create policy "Permitir exclusao anonima"
+  on respostas for delete
+  to anon
+  using (true);
+```
+
+> ⚠️ **Importante sobre segurança:** a chave `anon` é pública por natureza (ela já vai junto no código do site, qualquer pessoa que abrir o site técnicamente consegue vê-la no navegador). As políticas acima liberam leitura, escrita, edição e exclusão para qualquer um que tenha o link do site. Para um formulário interno isso normalmente é aceitável, mas **não divulgue o link publicamente** — compartilhe só com quem for preencher. Se quiser reforçar, dá pra adicionar uma senha simples de acesso à página mais adiante.
 
 ---
 
@@ -101,3 +118,10 @@ formulario-interno-seguros/
 ## Editando os campos do formulário
 
 Todos os campos (rótulos, opções dos dropdowns e padrões de extração automática) estão no topo do `script.js`, no array `FIELDS`. Para adicionar/remover/alterar um campo, basta editar essa lista — o resto da página (formulário e tabela de respostas) se ajusta automaticamente.
+
+## Aba Respostas
+
+- **Observação** e **Consultora responsável** são editáveis direto na tabela — edite e clique em **Salvar** na linha.
+- **Gerar PDF** monta um PDF com todos os dados daquele cliente e baixa direto no navegador (usa a biblioteca jsPDF, carregada via CDN no `index.html` — exige internet na primeira vez que a página carrega).
+- **Excluir** remove a linha do banco permanentemente (pede confirmação antes).
+- A lista de consultoras (Francielle, Natalia, Leticia, Ana Beatriz, Heloisa P., Heloisa S.) está na constante `CONSULTORAS` no topo do `script.js`.
