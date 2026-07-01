@@ -58,6 +58,13 @@
       <h2>Respostas recebidas</h2>
       <div class="respostas-controls">
         <input type="text" id="filterInput" placeholder="Filtrar por nome, CPF, placa...">
+        <select id="filterConcessionaria"><option value="">Todas as concessionárias</option></select>
+        <select id="filterConsultora"><option value="">Todas as consultoras</option></select>
+        <select id="filterStatus">
+          <option value="">Todos os status</option>
+          <option value="Pendente">Pendente</option>
+          <option value="Cotação feita">Cotação feita</option>
+        </select>
         <button class="btn secondary" id="refreshBtn">Atualizar</button>
       </div>
     </div>
@@ -72,6 +79,7 @@
   </div>
 </section>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="config.js"></script>
 <script src="script.js"></script>
 </body>
