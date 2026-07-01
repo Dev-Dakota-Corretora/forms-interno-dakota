@@ -38,7 +38,15 @@ const FIELDS = [
       return s;
     }},
   {id:"placa", label:"Placa ou Chassi do veículo", required:true, type:"text",
-    patterns:[/Placa-?\s*([A-Z0-9]{6,8})/i, /Chassi-?\s*([A-Z0-9]{11,17})/i]},
+    custom:(t)=>{
+      const placaM = t.match(/Placa-?\s*([A-Z0-9]{6,8})\b/);
+      const chassiM = t.match(/Chassi-?\s*([A-Z0-9]{11,17})\b/i);
+      const placa = placaM ? placaM[1].trim() : null;
+      const chassi = chassiM ? chassiM[1].trim() : null;
+      if(placa) return placa;
+      if(chassi) return chassi;
+      return null;
+    }},
   {id:"financiado", label:"O veículo vai ser financiado?", required:true, type:"select",
     options:["", "Sim","Não"]},
   {id:"isencao", label:"Veículo foi comprado com isenção de imposto?", required:true, type:"select",
@@ -76,6 +84,9 @@ const FIELDS = [
     options:["", "Sim","Não","Sim, mais de um"]},
   {id:"observacao", label:"Observação", required:false, type:"textarea"}
 ];
+
+const CONSULTORAS = ["", "Francielle", "Natalia", "Leticia", "Ana Beatriz", "Heloisa P.", "Heloisa S."];
+const STATUS_COTACAO = ["", "Pendente", "Cotação feita"];
 
 /* =========================================================
    ABAS (Preencher / Respostas)
@@ -268,7 +279,7 @@ async function loadRespostas(){
     RESPOSTAS_CACHE = data;
     statusEl.textContent = "";
     countEl.textContent = data.length + " resposta(s) recebida(s).";
-    renderRespostas(data);
+    applyFilters();
   }catch(err){
     statusEl.style.color = "var(--manual)";
     statusEl.textContent = "Erro ao carregar: " + err.message;
@@ -278,28 +289,194 @@ async function loadRespostas(){
 function renderRespostas(data){
   const headRow = document.getElementById("respostasHeadRow");
   const body = document.getElementById("respostasBody");
-  const columns = ["Data/Hora", ...FIELDS.map(f=>f.label)];
 
+  const plainFields = FIELDS.filter(f=>f.id !== "observacao");
+  const columns = ["Data/Hora", ...plainFields.map(f=>f.label), "Observação", "Consultora responsável", "Status da cotação", "Ações"];
   headRow.innerHTML = columns.map(c=>`<th>${c}</th>`).join("");
 
   body.innerHTML = data.map(row=>{
     const dt = new Date(row.created_at).toLocaleString("pt-BR");
-    const cells = [dt, ...FIELDS.map(f=> (row.payload && row.payload[f.label]) || "")];
-    return "<tr>" + cells.map(c=>`<td>${escapeHtml(String(c))}</td>`).join("") + "</tr>";
+    const plainCells = plainFields.map(f=>`<td>${escapeHtml(String((row.payload && row.payload[f.label]) || ""))}</td>`).join("");
+    const obsValue = (row.payload && row.payload["Observação"]) || "";
+    const consultoraValue = (row.payload && row.payload["Consultora responsável"]) || "";
+    const statusValue = (row.payload && row.payload["Status da cotação"]) || "Pendente";
+
+    const obsCell = `<td><textarea class="resp-obs" data-id="${row.id}" rows="2">${escapeHtml(obsValue)}</textarea></td>`;
+    const consultoraCell = `<td><select class="resp-consultora" data-id="${row.id}">${CONSULTORAS.map(c=>`<option value="${c}" ${c===consultoraValue?"selected":""}>${c||"— selecionar —"}</option>`).join("")}</select></td>`;
+    const statusCell = `<td><select class="resp-status status-${statusValue==="Cotação feita"?"feita":"pendente"}" data-id="${row.id}">${STATUS_COTACAO.map(s=>`<option value="${s}" ${s===statusValue?"selected":""}>${s||"— selecionar —"}</option>`).join("")}</select></td>`;
+    const actionsCell = `<td class="actions-cell">
+        <button class="row-btn save" data-id="${row.id}">Salvar</button>
+        <button class="row-btn pdf" data-id="${row.id}">Gerar PDF</button>
+        <button class="row-btn delete" data-id="${row.id}">Excluir</button>
+      </td>`;
+
+    return `<tr data-id="${row.id}"><td>${dt}</td>${plainCells}${obsCell}${consultoraCell}${statusCell}${actionsCell}</tr>`;
   }).join("");
+
+  // listeners (recriados a cada render)
+  body.querySelectorAll(".row-btn.save").forEach(btn=>{
+    btn.onclick = ()=>saveRow(btn.dataset.id);
+  });
+  body.querySelectorAll(".row-btn.delete").forEach(btn=>{
+    btn.onclick = ()=>deleteRow(btn.dataset.id);
+  });
+  body.querySelectorAll(".row-btn.pdf").forEach(btn=>{
+    btn.onclick = ()=>generatePDF(btn.dataset.id);
+  });
+  body.querySelectorAll(".resp-status").forEach(sel=>{
+    sel.addEventListener("change", ()=>{
+      sel.className = "resp-status status-" + (sel.value==="Cotação feita" ? "feita" : "pendente");
+    });
+  });
+}
+
+async function saveRow(id){
+  const statusEl = document.getElementById("respostasStatus");
+  const row = RESPOSTAS_CACHE.find(r=>String(r.id)===String(id));
+  if(!row) return;
+
+  const obsEl = document.querySelector(`.resp-obs[data-id="${id}"]`);
+  const consEl = document.querySelector(`.resp-consultora[data-id="${id}"]`);
+  const statusEl2 = document.querySelector(`.resp-status[data-id="${id}"]`);
+
+  const updatedPayload = {...row.payload};
+  updatedPayload["Observação"] = obsEl.value;
+  updatedPayload["Consultora responsável"] = consEl.value;
+  updatedPayload["Status da cotação"] = statusEl2.value;
+
+  statusEl.style.color = "#5b5346";
+  statusEl.textContent = "Salvando...";
+
+  try{
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/respostas?id=eq.${id}`, {
+      method: "PATCH",
+      headers: {
+        "apikey": SUPABASE_ANON_KEY,
+        "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
+        "Content-Type": "application/json",
+        "Prefer": "return=minimal"
+      },
+      body: JSON.stringify({ payload: updatedPayload })
+    });
+    if(!res.ok){
+      const errText = await res.text();
+      throw new Error(res.status + " — " + errText);
+    }
+    row.payload = updatedPayload;
+    statusEl.style.color = "var(--auto)";
+    statusEl.textContent = "Salvo!";
+  }catch(err){
+    statusEl.style.color = "var(--manual)";
+    statusEl.textContent = "Erro ao salvar: " + err.message;
+  }
+}
+
+async function deleteRow(id){
+  if(!confirm("Excluir esta resposta? Essa ação não pode ser desfeita.")) return;
+  const statusEl = document.getElementById("respostasStatus");
+
+  try{
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/respostas?id=eq.${id}`, {
+      method: "DELETE",
+      headers: {
+        "apikey": SUPABASE_ANON_KEY,
+        "Authorization": `Bearer ${SUPABASE_ANON_KEY}`
+      }
+    });
+    if(!res.ok){
+      const errText = await res.text();
+      throw new Error(res.status + " — " + errText);
+    }
+    RESPOSTAS_CACHE = RESPOSTAS_CACHE.filter(r=>String(r.id)!==String(id));
+    renderRespostas(RESPOSTAS_CACHE);
+    document.getElementById("respostasCount").textContent = RESPOSTAS_CACHE.length + " resposta(s) recebida(s).";
+    statusEl.style.color = "var(--auto)";
+    statusEl.textContent = "Excluído.";
+  }catch(err){
+    statusEl.style.color = "var(--manual)";
+    statusEl.textContent = "Erro ao excluir: " + err.message;
+  }
+}
+
+function generatePDF(id){
+  const row = RESPOSTAS_CACHE.find(r=>String(r.id)===String(id));
+  if(!row) return;
+
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+  const margin = 14;
+  let y = 18;
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(14);
+  doc.text("Formulário Interno de Seguros — Ortovel · Dakota", margin, y);
+  y += 7;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(10);
+  doc.setTextColor(90,90,90);
+  doc.text("Recebido em: " + new Date(row.created_at).toLocaleString("pt-BR"), margin, y);
+  doc.setTextColor(0,0,0);
+  y += 8;
+  doc.setDrawColor(200,200,200);
+  doc.line(margin, y, 196, y);
+  y += 6;
+
+  const allLabels = [...FIELDS.map(f=>f.label), "Consultora responsável", "Status da cotação"];
+
+  allLabels.forEach(label=>{
+    const value = (row.payload && row.payload[label]) || "—";
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(10);
+    const labelLines = doc.splitTextToSize(label, 180);
+    if(y + labelLines.length*5 > 285){ doc.addPage(); y = 18; }
+    doc.text(labelLines, margin, y);
+    y += labelLines.length*5 + 1;
+
+    doc.setFont("helvetica", "normal");
+    const valueLines = doc.splitTextToSize(String(value), 180);
+    if(y + valueLines.length*5 > 285){ doc.addPage(); y = 18; }
+    doc.text(valueLines, margin, y);
+    y += valueLines.length*5 + 5;
+  });
+
+  const nomeSafe = ((row.payload && row.payload["Nome completo do condutor"]) || "cliente")
+    .replace(/[^a-zA-Z0-9 ]/g,"").trim().replace(/\s+/g,"_");
+  doc.save(`ficha_${nomeSafe}.pdf`);
 }
 
 function escapeHtml(str){
   return str.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 }
 
-function filterRespostas(term){
-  term = term.trim().toLowerCase();
-  if(!term){ renderRespostas(RESPOSTAS_CACHE); return; }
+function populateFilterDropdowns(){
+  const concSel = document.getElementById("filterConcessionaria");
+  concSel.innerHTML = '<option value="">Todas as concessionárias</option>' +
+    FIELDS.find(f=>f.id==="concessionaria").options.filter(o=>o).map(o=>`<option value="${o}">${o}</option>`).join("");
+
+  const consSel = document.getElementById("filterConsultora");
+  consSel.innerHTML = '<option value="">Todas as consultoras</option>' +
+    CONSULTORAS.filter(c=>c).map(c=>`<option value="${c}">${c}</option>`).join("");
+}
+
+function applyFilters(){
+  const term = document.getElementById("filterInput").value.trim().toLowerCase();
+  const concessionaria = document.getElementById("filterConcessionaria").value;
+  const consultora = document.getElementById("filterConsultora").value;
+  const status = document.getElementById("filterStatus").value;
+
   const filtered = RESPOSTAS_CACHE.filter(row=>{
-    const text = JSON.stringify(row.payload || {}).toLowerCase();
-    return text.includes(term);
+    const p = row.payload || {};
+    if(term && !JSON.stringify(p).toLowerCase().includes(term)) return false;
+    if(concessionaria && p["Qual a concessionária está sendo comprado o veículo?"] !== concessionaria) return false;
+    if(consultora && p["Consultora responsável"] !== consultora) return false;
+    if(status){
+      const rowStatus = p["Status da cotação"] || "Pendente";
+      if(rowStatus !== status) return false;
+    }
+    return true;
   });
+
   renderRespostas(filtered);
 }
 
@@ -319,7 +496,11 @@ document.addEventListener("DOMContentLoaded", ()=>{
   };
   document.getElementById("submitBtn").onclick = submitForm;
   document.getElementById("refreshBtn").onclick = loadRespostas;
-  document.getElementById("filterInput").addEventListener("input", (e)=>filterRespostas(e.target.value));
+  populateFilterDropdowns();
+  document.getElementById("filterInput").addEventListener("input", applyFilters);
+  document.getElementById("filterConcessionaria").addEventListener("change", applyFilters);
+  document.getElementById("filterConsultora").addEventListener("change", applyFilters);
+  document.getElementById("filterStatus").addEventListener("change", applyFilters);
 
   // mantém o destaque visual quando o usuário edita manualmente
   document.getElementById("fieldsContainer").addEventListener("input", (e)=>{
