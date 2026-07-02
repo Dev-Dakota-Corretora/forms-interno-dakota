@@ -165,8 +165,9 @@ tbody tr:nth-child(even){background:#f8f6f0;}
 tbody tr:hover{background:#f1ecdd;}
 
 td .resp-obs{
-  white-space:normal;min-width:160px;max-width:220px;font-size:12px;
-  font-family:var(--sans);padding:5px 7px;border:1px solid #c9c3b3;border-radius:4px;resize:vertical;
+  white-space:normal;min-width:140px;max-width:200px;font-size:11px;
+  font-family:var(--sans);padding:2px 4px;border:1px solid #c9c3b3;border-radius:4px;resize:vertical;
+  height:22px;
 }
 td .resp-consultora{
   font-size:12px;padding:5px 7px;border:1px solid #c9c3b3;border-radius:4px;background:#fdfcf9;cursor:pointer;
